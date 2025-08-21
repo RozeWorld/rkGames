@@ -1,7 +1,6 @@
 package com.roseworld.rkGames;
 
-import com.roseworld.rkGames.ABBA.Events.OreListener;
-import com.roseworld.rkGames.Commands.CommandManager;
+import com.roseworld.rkGames.ABBA.abbaEvents;
 import org.bukkit.plugin.java.JavaPlugin;
 
 public final class RkGames extends JavaPlugin {
@@ -10,7 +9,7 @@ public final class RkGames extends JavaPlugin {
     public void onEnable() {
         new CommandManager(this);
 
-        getServer().getPluginManager().registerEvents(new OreListener(), this);
+        getServer().getPluginManager().registerEvents(new abbaEvents(), this);
     }
 
     @Override

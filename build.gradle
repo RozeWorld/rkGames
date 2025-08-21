@@ -4,7 +4,7 @@ plugins {
 }
 
 group = 'com.roseworld.rkGames'
-version = '1.0.0'
+version = '1.0.1'
 
 repositories {
     mavenCentral()
@@ -20,7 +20,7 @@ repositories {
 
 dependencies {
     compileOnly("io.papermc.paper:paper-api:1.21.8-R0.1-SNAPSHOT")
-    implementation(files("lib/RoseKingdom-1.1.8-BETA.jar"))
+    implementation(files("lib/RoseKingdom-1.2.1-BETA.jar"))
 }
 
 tasks {

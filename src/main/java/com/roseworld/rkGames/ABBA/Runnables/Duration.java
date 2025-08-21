@@ -25,7 +25,7 @@ public class Duration extends BukkitRunnable {
                 lobby.setStarted(false);
                 lobby.getPlayers().forEach(player -> {
                     player.playSound(player, Sound.ENTITY_LIGHTNING_BOLT_THUNDER,  1.0f, 1.2f);
-                    player.showTitle(Title.title(Message.Gold("Time!"), Message.LightBlue("Points " + lobby.getPlayerPoints(player))));
+                    player.showTitle(Title.title(Message.Gold("Time!"), Message.Cyan("Points " + lobby.getPlayerPoints(player))));
                 });
                 lobby.closeLobbyProtocol();
                 this.cancel();

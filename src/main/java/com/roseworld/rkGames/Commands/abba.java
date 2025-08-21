@@ -5,6 +5,7 @@ import com.mojang.brigadier.arguments.ArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.rosekingdom.rosekingdom.Core.Utils.Message;
+import com.roseworld.rkGames.ABBA.GUI.Dialog.Points;
 import com.roseworld.rkGames.ABBA.Lobby;
 import com.roseworld.rkGames.ABBA.LobbyManager;
 import com.roseworld.rkGames.ABBA.Timer;
@@ -16,6 +17,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.format.TextColor;
+import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 
@@ -56,7 +58,10 @@ public class abba implements LobbyManager {
                                 .executes(context -> {
                                     String name = StringArgumentType.getString(context, "name");
                                     addLobby(new Lobby(name, player));
-                                    player.sendMessage(Message.Lime("ABBA lobby "+ name +" has been created!"));
+                                    player.sendMessage(Message.Lime("A abba lobby "+ name +" has been created!"));
+                                    Bukkit.getOnlinePlayers().forEach(p -> {
+                                        if(!p.getUniqueId().equals(player.getUniqueId())) p.sendMessage(Message.Lime("A new abba lobby was created! ").append(Message.Gold("[Join now]").clickEvent(ClickEvent.runCommand("/abba join " + name))));
+                                    });
                                     player.updateCommands();
                                     return Command.SINGLE_SUCCESS;
                                 }))
@@ -86,7 +91,7 @@ public class abba implements LobbyManager {
                 .then(Commands.literal("invite")
                         .requires(source -> {
                             if(source.getExecutor() instanceof Player sender){
-                                return isPlayerInLobby(sender);
+                                return isPlayerInLobby(sender) && !lobby.isStarted();
                             }
                             return true;
                         })
@@ -94,9 +99,9 @@ public class abba implements LobbyManager {
                                 .executes(context -> {
                                     String invite = lobby.createInvite();
                                     Player target = context.getArgument("player", PlayerSelectorArgumentResolver.class).resolve(context.getSource()).getFirst();
-                                    target.sendMessage(Component.text("You are invited to join ", TextColor.fromHexString("#5ae630"))
+                                    target.sendMessage(Component.text("You are invited to join the ", TextColor.fromHexString("#5ae630"))
                                             .append(Component.text(lobby.getName(), TextColor.fromHexString("#5ae630")))
-                                            .append(Component.text("'s abba lobby! ", TextColor.fromHexString("#5ae630")))
+                                            .append(Component.text(" abba lobby! ", TextColor.fromHexString("#5ae630")))
                                             .append(Component.text("[Join]", TextColor.fromHexString("#e3af20"))
                                                     .hoverEvent(HoverEvent.showText(Component.text("Click to join!\n", TextColor.fromHexString("#e3af20"))
                                                             .append(Component.text("Invite Code: ", TextColor.fromHexString("#555555")))
@@ -113,18 +118,23 @@ public class abba implements LobbyManager {
                             return true;
                         })
                         .executes(context -> {
-                            player.sendMessage(Message.Orange("=============Points============="));
-                            for(Material material : lobby.getOres()){
-                                player.sendMessage(Message.Gold(material.name()).append(Message.Gray(" : ").append(Message.LightBlue(lobby.getOrePoints(material)))));
+                            if(lobby.isLobbyCreator(player)){
+                                player.showDialog(Points.getDialog(lobby, true));
+                                return Command.SINGLE_SUCCESS;
                             }
-                            player.sendMessage(Message.Orange("================================"));
+                            player.showDialog(Points.getDialog(lobby, false));
+//                            player.sendMessage(Message.Orange("=============Points============="));
+//                            for(Material material : lobby.getOres()){
+//                                player.sendMessage(Message.Gold(material.name().substring(0, material.name().length()-4)).append(Message.Gray(" : ").append(Message.LightGray(lobby.getOrePoints(material)))));
+//                            }
+//                            player.sendMessage(Message.Orange("================================"));
 
                             return Command.SINGLE_SUCCESS;
                         })
                         .then(Commands.argument("ore", StringArgumentType.word())
                                 .requires(source -> {
                                     if(source.getExecutor() instanceof Player sender){
-                                        return isPlayerInLobby(sender) && isLobbyCreator(sender);
+                                        return isPlayerInLobby(sender) && lobby.isLobbyCreator(sender) && !lobby.isStarted();
                                     }
                                     return true;
                                 })
@@ -160,7 +170,7 @@ public class abba implements LobbyManager {
                         .then(Commands.argument("name",StringArgumentType.greedyString())
                                 .suggests((context, builder) -> {
                                     LobbyManager.getLobbies().forEach(lob -> {
-                                        if(lob.isOpenLobby()) builder.suggest(lob.getName());
+                                        if(lob.isOpenLobby() && !lob.isStarted()) builder.suggest(lob.getName());
                                     });
                                     return builder.buildFuture();
                                 })
@@ -168,8 +178,8 @@ public class abba implements LobbyManager {
                                     String name = StringArgumentType.getString(context, "name");
                                     for(Lobby lobby : lobbies){
                                         if(lobby.getName().equals(name)){
-                                            if(!lobby.isOpenLobby()) {
-                                                player.sendMessage(Message.Info("This lobby is invite-only!"));
+                                            if(!lobby.isOpenLobby() && !lobby.isStarted()) {
+                                                player.sendMessage(Message.Warning("There is no lobby with that name!"));
                                                 return Command.SINGLE_SUCCESS;
                                             }
                                             lobby.addPlayer(player);
@@ -183,62 +193,143 @@ public class abba implements LobbyManager {
                 .then(Commands.literal("leave")
                         .requires(source -> {
                             if(source.getExecutor() instanceof Player sender){
-                                return isPlayerInLobby(sender);
+                                return isPlayerInLobby(sender) && !lobby.isStarted();
                             }
                             return true;
                         })
                         .executes(context -> {
                             if(lobby.getCreator().equals(player.getUniqueId())) {
-                                lobby.getPlayers().forEach(player -> player.sendMessage(Message.Info("The ABBA lobby was disbanded")));
+                                lobby.getPlayers().forEach(player -> player.sendMessage(Message.Info("The abba lobby was disbanded")));
                                 removeLobby(lobby);
                                 return Command.SINGLE_SUCCESS;
                             }
                             lobby.removePlayer(player);
-                            player.sendMessage(Message.Info("You left the ABBA lobby("+lobby.getName()+")"));
+                            player.updateCommands();
+                            return Command.SINGLE_SUCCESS;
+                        }))
+                .then(Commands.literal("ready")
+                        .requires(source -> {
+                            if(source.getExecutor() instanceof Player sender){
+                                return isPlayerInLobby(sender) && lobby.isUsingReadySystem() && !lobby.isPlayerReady(sender) && !lobby.isStarted();
+                            }
+                            return true;
+                        })
+                        .executes(context -> {
+                            lobby.setReady(player);
+                            player.updateCommands();
+                            return Command.SINGLE_SUCCESS;
+                        }))
+                .then(Commands.literal("unready")
+                        .requires(source -> {
+                            if(source.getExecutor() instanceof Player sender){
+                                return isPlayerInLobby(sender) && lobby.isUsingReadySystem() && lobby.isPlayerReady(sender) && !lobby.isStarted();
+                            }
+                            return true;
+                        })
+                        .executes(context -> {
+                            lobby.setReady(player);
                             player.updateCommands();
                             return Command.SINGLE_SUCCESS;
                         }))
                 .then(Commands.literal("start")
                         .requires(source -> {
-                            if(source.getExecutor() instanceof Player sender) return isPlayerInLobby(sender) && isLobbyCreator(sender);
+                            if(source.getExecutor() instanceof Player sender) return isPlayerInLobby(sender) && lobby.isLobbyCreator(sender) && !lobby.isStarted() && lobby.getPlayers().size() > 1;
                             return true;
                         })
                         .executes(context -> {
-                            if(lobby != null && lobby.getCreator().equals(player.getUniqueId())){
-                                lobby.addTimer(new Timer(lobby, 5));
-                                player.sendMessage(Message.Info("The ABBA caving game is starting..."));
+                            if(lobby != null && lobby.getPlayers().size() > 1){
+                                if(lobby.isUsingReadySystem()){
+                                    if(lobby.isEveryoneReady()){
+                                        lobby.addTimer(new Timer(lobby, 30));
+                                        player.sendMessage(Message.Info("The abba caving game is starting..."));
+                                    }else {
+                                        player.sendMessage(Message.Warning("Everyone has to be ready to start the game"));
+                                    }
+                                    return Command.SINGLE_SUCCESS;
+                                }
+                                lobby.addTimer(new Timer(lobby, 30));
+                                player.sendMessage(Message.Info("The abba caving game is starting..."));
                                 return Command.SINGLE_SUCCESS;
                             }
                             return Command.SINGLE_SUCCESS;
                         })
-                        .then(Commands.argument("time", IntegerArgumentType.integer())
+                        .then(Commands.argument("time", IntegerArgumentType.integer(1,120))
                                 .executes(context -> {
                                     int time =  IntegerArgumentType.getInteger(context, "time");
-                                    if(lobby != null && lobby.getCreator().equals(player.getUniqueId())){
+                                    if(lobby != null && lobby.getPlayers().size() > 1){
+                                        if(lobby.isUsingReadySystem()){
+                                            if(lobby.isEveryoneReady()){
+                                                lobby.addTimer(new Timer(lobby, time));
+                                                player.sendMessage(Message.Info("The abba caving game is starting..."));
+                                            }else {
+                                                player.sendMessage(Message.Warning("Everyone has to be ready to start the game"));
+                                            }
+                                            return Command.SINGLE_SUCCESS;
+                                        }
                                         lobby.addTimer(new Timer(lobby, time));
-                                        player.sendMessage(Message.Info("The ABBA caving game is starting..."));
+                                        player.sendMessage(Message.Info("The abba caving game is starting..."));
                                         return Command.SINGLE_SUCCESS;
                                     }
+                                    player.sendMessage(Message.Warning("Insufficient number of players"));
                                     return Command.SINGLE_SUCCESS;
                                 })))
                 .then(Commands.literal("stop")
                         .requires(source -> {
                             if(source.getExecutor() instanceof Player sender){
-                                return isPlayerInLobby(sender) && isLobbyCreator(sender);
+                                return isPlayerInLobby(sender) && lobby.isLobbyCreator(sender) && lobby.isStarted();
                             }
                             return true;
                         })
                         .executes(context -> {
-                            if(lobby != null && !lobby.isStarted()) {
-                                if (!lobby.getCreator().equals(player.getUniqueId())) {
-                                    player.sendMessage(Message.Warning("Only the lobby creator can stop the game!"));
-                                    return Command.SINGLE_SUCCESS;
-                                }
+                            if(lobby != null && lobby.isStarted()) {
                                 lobby.setStarted(false);
                                 lobby.stopTimer();
                                 return Command.SINGLE_SUCCESS;
                             }
-                            player.sendMessage(Message.Info("The game hasn't started!"));
+                            player.sendMessage(Message.Info("The game hasn't started"));
+                            return Command.SINGLE_SUCCESS;
+                        }))
+                .then(Commands.literal("kick")
+                        .requires(source -> {
+                            if(source.getExecutor() instanceof Player sender){
+                                return isPlayerInLobby(sender) && lobby.isLobbyCreator(sender) && !lobby.isStarted();
+                            }
+                            return false;
+                        })
+                        .then(Commands.argument("player", ArgumentTypes.player())
+                                .suggests((context, builder) -> {
+                                    Bukkit.getOnlinePlayers().forEach(p -> {
+                                        if(lobby.getPlayersUUIDs().contains(p.getUniqueId()) && !p.getUniqueId().equals(player.getUniqueId())) {
+                                            builder.suggest(p.getName());
+                                        }
+                                    });
+                                    return builder.buildFuture();
+                                })
+                                .executes(context -> {
+                                    Player target = context.getArgument("player", PlayerSelectorArgumentResolver.class).resolve(context.getSource()).getFirst();
+                                    if(lobby != null) {
+                                        if(lobby.getPlayersUUIDs().contains(target.getUniqueId())) {
+                                            lobby.removePlayer(target);
+                                        }else {
+                                            player.sendMessage(Message.Info(target.getName() + " is not in the lobby"));
+                                        }
+                                        return Command.SINGLE_SUCCESS;
+                                    }
+                                    return Command.SINGLE_SUCCESS;
+                                })))
+                .then(Commands.literal("continue")
+                        .requires(source -> {
+                            if(source.getExecutor() instanceof Player sender){
+                                return isPlayerInLobby(sender) && lobby.isLobbyCreator(sender) && lobby.isDisbanding();
+                            }
+                            return false;
+                        })
+                        .executes(context -> {
+                            if(lobby != null) {
+                                lobby.continueLobby();
+                                return Command.SINGLE_SUCCESS;
+                            }
+                            player.sendMessage(Message.Info("The game hasn't started"));
                             return Command.SINGLE_SUCCESS;
                         }))
                 .build(), "Commands for starting and creating ABBA caving games");

@@ -7,6 +7,7 @@ import net.kyori.adventure.title.Title;
 import org.bukkit.Instrument;
 import org.bukkit.Note;
 import org.bukkit.Sound;
+import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitRunnable;
 
 public class Countdown extends BukkitRunnable {
@@ -26,6 +27,7 @@ public class Countdown extends BukkitRunnable {
                     player.showTitle(Title.title(Message.Lime("Start!"), Component.empty()));
                     player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_IMITATE_ENDER_DRAGON, 1, 1);
                     lobby.setStarted(true);
+                    player.updateCommands();
                 }
                 case 1 -> {
                     player.showTitle(Title.title(Message.Lime(1), Component.empty()));

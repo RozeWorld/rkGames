@@ -42,13 +42,6 @@ public interface LobbyManager {
         return false;
     }
 
-    default boolean isLobbyCreator(Player player){
-        for(Lobby lobby : lobbies){
-            if(lobby.getCreator().equals(player.getUniqueId())) return true;
-        }
-        return false;
-    }
-
     default Lobby getPlayerLobby(Player player){
         for(Lobby lobby : lobbies){
             if(lobby.hasPlayer(player)) return lobby;
